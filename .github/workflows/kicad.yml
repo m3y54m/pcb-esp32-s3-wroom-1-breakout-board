@@ -1,0 +1,146 @@
+name: KiCad
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NAME: esp32-s3-wroom-1-breakout
+  SCH: project/esp32-s3-wroom-1-breakout.kicad_sch
+  PCB: project/esp32-s3-wroom-1-breakout.kicad_pcb
+  OUT: out
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: kicad/kicad:10.0-full
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends poppler-utils xvfb xauth zip >/dev/null
+
+      - name: ERC
+        run: |
+          mkdir -p "$OUT"
+          kicad-cli sch erc --severity-all -o "$OUT/erc.rpt" "$SCH"
+          kicad-cli sch erc --severity-error --exit-code-violations -o /tmp/erc-errors.rpt "$SCH" \
+            || { cat /tmp/erc-errors.rpt; exit 1; }
+
+      - name: DRC
+        run: |
+          kicad-cli pcb drc --schematic-parity --severity-all -o "$OUT/drc.rpt" "$PCB"
+          kicad-cli pcb drc --schematic-parity --severity-error --exit-code-violations -o /tmp/drc-errors.rpt "$PCB" \
+            || { cat /tmp/drc-errors.rpt; exit 1; }
+
+      - name: Schematic PDF and PNG
+        run: |
+          kicad-cli sch export pdf -o "$OUT/schematic.pdf" "$SCH"
+          pdftoppm -png -r 150 -singlefile "$OUT/schematic.pdf" "$OUT/schematic"
+
+      - name: 3D render
+        run: |
+          xvfb-run -a kicad-cli pcb render --width 1176 --height 1176 --quality high --floor \
+            --rotate "-45,0,45" --zoom 0.8 -o "$OUT/3d-render.png" "$PCB"
+
+      - name: Gerbers and drill files
+        run: |
+          mkdir -p /tmp/gerbers
+          kicad-cli pcb export gerbers --use-drill-file-origin \
+            --layers "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts" \
+            -o /tmp/gerbers/ "$PCB"
+          kicad-cli pcb export drill --format excellon --drill-origin plot --excellon-separate-th \
+            --generate-map --map-format gerberx2 -o /tmp/gerbers/ "$PCB"
+          (cd /tmp/gerbers && zip -q -r "$GITHUB_WORKSPACE/$OUT/$NAME-gerbers.zip" .)
+
+      - name: BOM and pick-and-place
+        run: |
+          kicad-cli sch export bom \
+            --fields 'Reference,Value,Footprint,Manufacturer,MPN,${QUANTITY},${DNP}' \
+            --labels 'Reference,Value,Footprint,Manufacturer,MPN,Qty,DNP' \
+            --group-by 'Value,Footprint,MPN,${DNP}' \
+            -o "$OUT/$NAME-bom.csv" "$SCH"
+          kicad-cli pcb export pos --format csv --units mm --side both --exclude-dnp \
+            --use-drill-file-origin -o "$OUT/$NAME-positions.csv" "$PCB"
+
+      - name: STEP model
+        run: kicad-cli pcb export step --subst-models --no-dnp -o "$OUT/$NAME.step" "$PCB"
+
+      - name: Index
+        run: |
+          cat > "$OUT/README.md" <<EOF
+          # Generated files
+
+          Built by the [KiCad workflow](https://github.com/${GITHUB_REPOSITORY}/actions/workflows/kicad.yml)
+          from commit [\`${GITHUB_SHA::7}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}).
+          Do not edit this branch by hand; it is overwritten on every push to \`master\`.
+
+          | File | Contents |
+          |---|---|
+          | [\`schematic.pdf\`](schematic.pdf) | Schematic |
+          | [\`schematic.png\`](schematic.png) | Schematic preview |
+          | [\`3d-render.png\`](3d-render.png) | 3D render |
+          | [\`$NAME-gerbers.zip\`]($NAME-gerbers.zip) | Gerber and Excellon drill files |
+          | [\`$NAME-bom.csv\`]($NAME-bom.csv) | Bill of materials |
+          | [\`$NAME-positions.csv\`]($NAME-positions.csv) | Pick-and-place positions |
+          | [\`$NAME.step\`]($NAME.step) | 3D model of the assembled board |
+          | [\`erc.rpt\`](erc.rpt) / [\`drc.rpt\`](drc.rpt) | ERC and DRC reports |
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-outputs
+          path: ${{ env.OUT }}
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.NAME }}-outputs
+          path: ${{ env.OUT }}
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: generated
+          publish_dir: ${{ env.OUT }}
+          force_orphan: true
+          enable_jekyll: true
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com
+          full_commit_message: Generate outputs for ${{ github.sha }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.NAME }}-outputs
+          path: ${{ env.OUT }}
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ${{ env.OUT }}/schematic.pdf
+            ${{ env.OUT }}/${{ env.NAME }}-gerbers.zip
+            ${{ env.OUT }}/${{ env.NAME }}-bom.csv
+            ${{ env.OUT }}/${{ env.NAME }}-positions.csv
+            ${{ env.OUT }}/${{ env.NAME }}.step

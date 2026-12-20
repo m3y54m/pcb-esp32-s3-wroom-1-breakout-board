@@ -1,5 +1,7 @@
 # ESP32-S3-WROOM-1 Breakout Board
 
+[![KiCad](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/actions/workflows/kicad.yml/badge.svg)](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/actions/workflows/kicad.yml)
+
 A simple breakout board for the ESP32-S3-WROOM-1 module, designed in [KiCad](https://www.kicad.org/). It was originally designed in Altium Designer.
 It brings the module's GPIOs, `EN`, and power rails out to two 1×20 2.54 mm pin headers, so you can plug the board into a breadboard.
 
@@ -29,15 +31,25 @@ Schematic symbols and 3D models come from the standard KiCad libraries. Most foo
 
 The original Altium Designer files are available in the git history (commit `e5e6a9e` and earlier).
 
+## Generated Files
+
+Generated files are not stored on `master`. The [KiCad workflow](.github/workflows/kicad.yml) builds them with `kicad-cli` on every push and pull request, and fails if ERC or DRC finds errors:
+
+- **Latest `master` build:** published to the [`generated`](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/tree/generated) branch, which is overwritten on every push.
+- **Any build:** downloadable as a workflow artifact from the [Actions](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/actions/workflows/kicad.yml) page.
+- **Releases:** pushing a `v*` tag attaches the fabrication files to a [GitHub release](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/releases).
+
+The outputs are the schematic (PDF and PNG), a 3D render, Gerber and drill files, a BOM, pick-and-place positions, a STEP model, and the ERC and DRC reports. Gerber, drill, and position files use the board's top-left corner as the origin.
+
 ## Schematic
 
-![Schematic](docs/esp32-s3-wroom-1-breakout.png)
+![Schematic](https://raw.githubusercontent.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/generated/schematic.png)
 
-A PDF version is available in [`docs/esp32-s3-wroom-1-breakout.pdf`](docs/esp32-s3-wroom-1-breakout.pdf).
+A PDF version is available on the [`generated`](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/blob/generated/schematic.pdf) branch.
 
 ## 3D View
 
-![3D render](docs/3d-render.png)
+![3D render](https://raw.githubusercontent.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/generated/3d-render.png)
 
 ## Pictures
 
