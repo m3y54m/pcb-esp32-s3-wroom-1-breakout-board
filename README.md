@@ -37,7 +37,7 @@ Generated files are not stored on `master`. The [KiCad workflow](.github/workflo
 
 - **Latest `master` build:** published to the [`generated`](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/tree/generated) branch, which is overwritten on every push.
 - **Any build:** downloadable as a workflow artifact from the [Actions](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/actions/workflows/kicad.yml) page.
-- **Releases:** pushing a `rev*` tag (see [Revisions](#revisions)) attaches the fabrication files to a [GitHub release](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/releases).
+- **Releases:** the Release workflow (or pushing a `rev*` tag, see [Revisions](#revisions)) attaches the fabrication files to a [GitHub release](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/releases).
 
 The outputs are the schematic (PDF and PNG), a 3D render, Gerber and drill files, a BOM, pick-and-place positions, a STEP model, and the ERC and DRC reports. Gerber, drill, and position files use the board's top-left corner as the origin.
 
@@ -54,17 +54,16 @@ Letters run A, B, C, …, Y, AA, AB, …, skipping I, O, Q, S, X, and Z. Rev A w
 
 A schematic change that alters connections also changes the PCB, so it needs a new letter.
 
-The revision is stored once, as the `REVISION` and `BOARD_REV` text variables in the KiCad project (**File → Schematic Setup → Project → Text Variables**). The title blocks and silkscreen read these variables, so they never need to be edited by hand. To make a release:
+The revision is stored once, as the `REVISION` and `BOARD_REV` text variables in the KiCad project (**File → Schematic Setup → Project → Text Variables**). The title blocks and silkscreen read these variables, so they never need to be edited by hand.
 
-1. Set `REVISION` (for example `B.2` or `C.1`) and `BOARD_REV` (the letter) and commit.
-2. Tag the commit with the revision and push the tag. Use an `-rcN` suffix for a pre-release:
+To make a release, run the [Release workflow](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/actions/workflows/release.yml) from the Actions tab (**Run workflow**):
 
-   ```sh
-   git tag revB.2        # or revB.2-rc1
-   git push origin revB.2
-   ```
+- **Release type:** `pre-release` creates the next `rev<revision>-rcN` tag (`revB.2-rc1`, `revB.2-rc2`, …); `release` creates `rev<revision>` (`revB.2`).
+- **New revision** (optional): for example `B.2` or `C.1`. The workflow updates both text variables and commits the change first. Leave it empty to release the revision already in the project.
 
-On a tag, the workflow fails if the tag does not match the project revision, if the revision does not come after the previous release, or if the bare PCB changed since the previous release without a new letter. It compares the generated Gerber and drill files, so saving the PCB without real changes does not count. Builds that are not tagged are labeled `<revision>-dev`, for example `B.1-dev`.
+The Release workflow pushes the tag and runs the KiCad workflow on it, which builds the outputs and publishes the GitHub release. If the build fails, the tag is deleted again. Tags can also be created by hand: set the text variables, commit, then `git tag revB.2 && git push origin revB.2`.
+
+On a tag, the KiCad workflow fails if the tag does not match the project revision, if the revision does not come after the previous release, or if the bare PCB changed since the previous release without a new letter. It compares the generated Gerber and drill files, so saving the PCB without real changes does not count. Builds that are not tagged are labeled `<revision>-dev`, for example `B.1-dev`.
 
 ## Schematic
 

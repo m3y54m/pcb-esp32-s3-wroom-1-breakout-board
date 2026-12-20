@@ -1,0 +1,96 @@
+name: Release
+
+# Creates a revision tag and runs the KiCad workflow on it, which builds the outputs and
+# publishes the GitHub release. If the build or its revision checks fail, the tag is deleted.
+
+on:
+  workflow_dispatch:
+    inputs:
+      type:
+        description: Release type
+        type: choice
+        options: [pre-release, release]
+        default: pre-release
+      revision:
+        description: New revision, for example B.2 or C.1. Leave empty to release the current project revision.
+        type: string
+        required: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: release
+
+env:
+  PRO: project/esp32-s3-wroom-1-breakout.kicad_pro
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Tag
+        env:
+          TYPE: ${{ inputs.type }}
+          NEW_REVISION: ${{ inputs.revision }}
+        run: |
+          fail() { echo "::error::$*"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          re='^([A-HJ-NPRT-WY]{1,2})\.([1-9][0-9]*)$'
+          current=$(jq -r '.text_variables.REVISION // empty' "$PRO")
+          rev=${NEW_REVISION:-$current}
+          rev=${rev#[Rr]ev}
+          [[ $rev =~ $re ]] || fail "Revision '$rev' must look like B.1 (letters I, O, Q, S, X and Z are not used)"
+          letter=${BASH_REMATCH[1]}
+
+          if [[ $rev != "$current" ]]; then
+            sed -i -E "s/(\"REVISION\": )\"[^\"]*\"/\1\"$rev\"/; s/(\"BOARD_REV\": )\"[^\"]*\"/\1\"$letter\"/" "$PRO"
+            git commit -qam "Set revision to $rev"
+            git push -q origin "HEAD:$GITHUB_REF_NAME"
+            echo "BUMPED=1" >> "$GITHUB_ENV"
+            echo "Revision changed from $current to $rev"
+          fi
+
+          git rev-parse -q --verify "refs/tags/rev$rev" >/dev/null && fail "Revision $rev is already released"
+          if [[ $TYPE == release ]]; then
+            tag="rev$rev"
+          else
+            n=$(git tag -l "rev$rev-rc*" | sed -E 's/.*-rc//' | sort -n | tail -n1)
+            tag="rev$rev-rc$(( ${n:-0} + 1 ))"
+          fi
+
+          git tag -a "$tag" -m "Rev ${tag#rev}"
+          git push -q origin "$tag"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "Created tag $tag"
+
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run kicad.yml --ref "$TAG"
+          for _ in $(seq 30); do
+            sleep 5
+            id=$(gh run list --workflow kicad.yml --branch "$TAG" --event workflow_dispatch -L 1 \
+              --json databaseId -q '.[0].databaseId')
+            [[ -n $id ]] && break
+          done
+          [[ -n $id ]] || { echo "::error::KiCad workflow run for $TAG not found"; exit 1; }
+          echo "KiCad workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+
+          if ! gh run watch "$id" --exit-status --interval 15 >/dev/null; then
+            gh release delete "$TAG" -y 2>/dev/null || true
+            git push -q origin --delete "$TAG"
+            echo "::error::The KiCad workflow failed for $TAG, so the tag was deleted. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+            exit 1
+          fi
+          echo "::notice::Released $TAG: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+
+          # Commits pushed with the workflow token do not trigger workflows, so refresh the branch outputs.
+          if [[ ${BUMPED:-0} == 1 ]]; then gh workflow run kicad.yml --ref "$GITHUB_REF_NAME"; fi
