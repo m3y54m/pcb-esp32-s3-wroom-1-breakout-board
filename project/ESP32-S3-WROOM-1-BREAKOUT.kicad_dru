@@ -1,0 +1,7 @@
+(version 1)
+
+# J3 pin 1 (GND) sits in the board corner where a thermal relief cannot get
+# enough spokes into the B.Cu pour; connect it solidly instead.
+(rule "J3 corner GND pin solid"
+	(condition "A.Type == 'Pad' && A.memberOfFootprint('J3') && A.Pad_Number == '1'")
+	(constraint zone_connection solid))
