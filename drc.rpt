@@ -1,0 +1,22 @@
+** Drc report for esp32-s3-wroom-1-breakout.kicad_pcb **
+** Created on 2026-12-20T23:26:53 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 1 DRC violations **
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(141.0951 mm, 81.0286 mm): Circle of U1 on F.Silkscreen
+    @(140.6711 mm, 79.7486 mm): Rectangle on F.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** Ignored checks **
+    - Footprint has no courtyard defined
+    - Track endpoint not centered on via
+    - Tuning profile track geometries
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint component type doesn't match footprint pads
+
+** End of Report **
