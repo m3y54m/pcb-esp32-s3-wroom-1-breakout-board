@@ -243,7 +243,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": ""
+      "sch_revision": "B"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -492,7 +492,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "ESP32-S3-WROOM-1-BREAKOUT.kicad_pro",
+    "filename": "esp32-s3-wroom-1-breakout.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -660,15 +660,20 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "ESP32-S3-WROOM-1-BREAKOUT.kicad_sch",
-        "name": "ESP32-S3-WROOM-1-BREAKOUT",
-        "uuid": "00000000-0000-0000-0000-000000000000"
+        "filename": "esp32-s3-wroom-1-breakout.kicad_sch",
+        "name": "esp32-s3-wroom-1-breakout",
+        "uuid": "699feebd-49c6-5f57-aa78-eeef364cabdc"
       }
     ],
     "used_designators": "",
     "variants": []
   },
-  "sheets": [],
+  "sheets": [
+    [
+      "699feebd-49c6-5f57-aa78-eeef364cabdc",
+      "esp32-s3-wroom-1-breakout"
+    ]
+  ],
   "text_variables": {},
   "tuning_profiles": {
     "meta": {

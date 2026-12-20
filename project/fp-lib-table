@@ -1,4 +1,4 @@
 (fp_lib_table
 	(version 7)
-	(lib (name "ESP32-S3-WROOM-1-BREAKOUT")(type "KiCad")(uri "${KIPRJMOD}/lib/footprints/ESP32-S3-WROOM-1-BREAKOUT.pretty")(options "")(descr "Project footprints (migrated from the Altium design)"))
+	(lib (name "esp32-s3-wroom-1-breakout")(type "KiCad")(uri "${KIPRJMOD}/lib/footprints/esp32-s3-wroom-1-breakout.pretty")(options "")(descr "Project footprints (migrated from the Altium design)"))
 )
