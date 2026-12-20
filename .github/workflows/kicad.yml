@@ -33,6 +33,12 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends poppler-utils xvfb xauth zip >/dev/null
 
+      - name: Set up global library tables
+        run: |
+          tpl=$(dirname "$(find /usr/share/kicad -path '*template*' -name sym-lib-table | head -n1)")
+          mkdir -p "$HOME/.config/kicad/10.0"
+          cp "$tpl/sym-lib-table" "$tpl/fp-lib-table" "$HOME/.config/kicad/10.0/"
+
       - name: ERC
         run: |
           mkdir -p "$OUT"
