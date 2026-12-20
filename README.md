@@ -43,7 +43,7 @@ The outputs are the schematic (PDF and PNG), a 3D render, Gerber and drill files
 
 ## Revisions
 
-Revisions follow the drawing-revision convention of [ASME Y14.35](https://www.asme.org/codes-standards/find-codes-standards/y14-35-revision-of-engineering-drawings-and-associated-documents), with the bare board and the assembly revised separately. A revision such as **B.1** has two parts:
+Revisions follow the drawing-revision convention of [ASME Y14.35](https://www.asme.org/codes-standards/find-codes-standards/y14-35-revision-engineering-drawings-associated-documents), with the bare board and the assembly revised separately. A revision such as **B.1** has two parts:
 
 | Part | Meaning | Changes when | Shown on |
 |---|---|---|---|
