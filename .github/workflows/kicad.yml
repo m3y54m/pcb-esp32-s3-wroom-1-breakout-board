@@ -3,7 +3,7 @@ name: KiCad
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
+    tags: ["rev*"]
   pull_request:
   workflow_dispatch:
 
@@ -26,18 +26,88 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-
       - name: Install tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends poppler-utils xvfb xauth zip >/dev/null
+          apt-get install -y -qq --no-install-recommends git poppler-utils xvfb xauth zip >/dev/null
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up global library tables
         run: |
           tpl=$(dirname "$(find /usr/share/kicad -path '*template*' -name sym-lib-table | head -n1)")
           mkdir -p "$HOME/.config/kicad/10.0"
           cp "$tpl/sym-lib-table" "$tpl/fp-lib-table" "$HOME/.config/kicad/10.0/"
+
+      # Revision scheme (see README): REVISION = <board letter>.<assembly number>, e.g. B.1.
+      # The letter changes only when the bare PCB changes; the number when only the assembly changes.
+      - name: Revision
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          pro="${PCB%.kicad_pcb}.kicad_pro"
+          read -r REVISION BOARD_REV < <(python3 -c 'import json, sys
+          v = json.load(open(sys.argv[1])).get("text_variables", {})
+          print(v.get("REVISION", "-"), v.get("BOARD_REV", "-"))' "$pro")
+
+          re='^([A-HJ-NPRT-WY]{1,2})\.([1-9][0-9]*)$'
+          fail() { echo "::error::$*"; exit 1; }
+          [[ $REVISION =~ $re ]] \
+            || fail "REVISION '$REVISION' must look like B.1 (letters I, O, Q, S, X and Z are not used)"
+          letter=${BASH_REMATCH[1]} number=${BASH_REMATCH[2]}
+          [[ $BOARD_REV == "$letter" ]] || fail "BOARD_REV '$BOARD_REV' does not match REVISION '$REVISION'"
+
+          label="$REVISION-dev"
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            suffix=${GITHUB_REF_NAME#"rev$REVISION"}
+            [[ $GITHUB_REF_NAME == "rev$REVISION"* && ( -z $suffix || $suffix =~ ^-rc[1-9][0-9]*$ ) ]] \
+              || fail "Tag $GITHUB_REF_NAME does not match the project revision; expected rev$REVISION or rev$REVISION-rcN"
+            label=${GITHUB_REF_NAME#rev}
+
+            prev=$(git describe --tags --abbrev=0 --match 'rev*' \
+              --exclude "rev$REVISION" --exclude "rev$REVISION-rc*" HEAD^ 2>/dev/null || true)
+            if [[ -n $prev ]]; then
+              prev_rev=${prev#rev}; prev_rev=${prev_rev%%-rc*}
+              [[ $prev_rev =~ $re ]] || fail "Cannot parse previous tag $prev"
+              prev_letter=${BASH_REMATCH[1]} prev_number=${BASH_REMATCH[2]}
+
+              # Compare fabrication outputs, ignoring comments, dates and X2 attributes.
+              fab() {
+                mkdir -p "$2"
+                kicad-cli pcb export gerbers --no-x2 --no-netlist --use-drill-file-origin \
+                  --layers "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts" \
+                  -o "$2/" "$1/$PCB" >/dev/null
+                kicad-cli pcb export drill --format excellon --drill-origin plot --excellon-separate-th \
+                  -o "$2/" "$1/$PCB" >/dev/null
+                rm -f "$2"/*.gbrjob
+                sed -i -e '/^G04/d' -e '/^%TF/d' -e '/^;/d' "$2"/*
+              }
+              git worktree add -q /tmp/prev "$prev"
+              fab "$GITHUB_WORKSPACE" /tmp/fab-new
+              if [[ -f /tmp/prev/$PCB ]]; then fab /tmp/prev /tmp/fab-old; fi
+              if diff -rq /tmp/fab-old /tmp/fab-new >/dev/null 2>&1; then pcb_changed=0; else pcb_changed=1; fi
+
+              if [[ $letter == "$prev_letter" ]]; then
+                (( pcb_changed == 0 )) \
+                  || fail "The bare PCB changed since $prev; bump the board letter (BOARD_REV) instead of the assembly number"
+                (( number > prev_number )) || fail "Assembly number must increase after $prev"
+              else
+                (( ${#letter} > ${#prev_letter} )) || [[ ${#letter} == "${#prev_letter}" && $letter > $prev_letter ]] \
+                  || fail "Board letter $letter must come after $prev_letter"
+                (( number == 1 )) || fail "A new board letter starts at assembly number 1 ($letter.1)"
+                (( pcb_changed == 1 )) || echo "::warning::Board letter bumped but the bare PCB is unchanged since $prev"
+              fi
+              echo "Previous release: $prev (bare PCB changed: $pcb_changed)"
+            fi
+          fi
+
+          echo "Revision $label (board $BOARD_REV)"
+          {
+            echo "REVISION=$REVISION"
+            echo "REVISION_LABEL=$label"
+            echo "BASE=$NAME-rev$label"
+          } >> "$GITHUB_ENV"
 
       - name: ERC
         run: |
@@ -54,7 +124,7 @@ jobs:
 
       - name: Schematic PDF and PNG
         run: |
-          kicad-cli sch export pdf -o "$OUT/schematic.pdf" "$SCH"
+          kicad-cli sch export pdf --define-var "REVISION=$REVISION_LABEL" -o "$OUT/schematic.pdf" "$SCH"
           pdftoppm -png -r 150 -singlefile "$OUT/schematic.pdf" "$OUT/schematic"
 
       - name: 3D render
@@ -70,7 +140,7 @@ jobs:
             -o /tmp/gerbers/ "$PCB"
           kicad-cli pcb export drill --format excellon --drill-origin plot --excellon-separate-th \
             --generate-map --map-format gerberx2 -o /tmp/gerbers/ "$PCB"
-          (cd /tmp/gerbers && zip -q -r "$GITHUB_WORKSPACE/$OUT/$NAME-gerbers.zip" .)
+          (cd /tmp/gerbers && zip -q -r "$GITHUB_WORKSPACE/$OUT/$BASE-gerbers.zip" .)
 
       - name: BOM and pick-and-place
         run: |
@@ -78,12 +148,12 @@ jobs:
             --fields 'Reference,Value,Footprint,Manufacturer,MPN,${QUANTITY},${DNP}' \
             --labels 'Reference,Value,Footprint,Manufacturer,MPN,Qty,DNP' \
             --group-by 'Value,Footprint,MPN,${DNP}' \
-            -o "$OUT/$NAME-bom.csv" "$SCH"
+            -o "$OUT/$BASE-bom.csv" "$SCH"
           kicad-cli pcb export pos --format csv --units mm --side both --exclude-dnp \
-            --use-drill-file-origin -o "$OUT/$NAME-positions.csv" "$PCB"
+            --use-drill-file-origin -o "$OUT/$BASE-positions.csv" "$PCB"
 
       - name: STEP model
-        run: kicad-cli pcb export step --subst-models --no-dnp -o "$OUT/$NAME.step" "$PCB"
+        run: kicad-cli pcb export step --subst-models --no-dnp -o "$OUT/$BASE.step" "$PCB"
 
       - name: Index
         run: |
@@ -91,7 +161,8 @@ jobs:
           # Generated files
 
           Built by the [KiCad workflow](https://github.com/${GITHUB_REPOSITORY}/actions/workflows/kicad.yml)
-          from commit [\`${GITHUB_SHA::7}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}).
+          from commit [\`${GITHUB_SHA::7}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}),
+          revision **${REVISION_LABEL}**.
           Do not edit this branch by hand; it is overwritten on every push to \`master\`.
 
           | File | Contents |
@@ -99,10 +170,10 @@ jobs:
           | [\`schematic.pdf\`](schematic.pdf) | Schematic |
           | [\`schematic.png\`](schematic.png) | Schematic preview |
           | [\`3d-render.png\`](3d-render.png) | 3D render |
-          | [\`$NAME-gerbers.zip\`]($NAME-gerbers.zip) | Gerber and Excellon drill files |
-          | [\`$NAME-bom.csv\`]($NAME-bom.csv) | Bill of materials |
-          | [\`$NAME-positions.csv\`]($NAME-positions.csv) | Pick-and-place positions |
-          | [\`$NAME.step\`]($NAME.step) | 3D model of the assembled board |
+          | [\`$BASE-gerbers.zip\`]($BASE-gerbers.zip) | Gerber and Excellon drill files |
+          | [\`$BASE-bom.csv\`]($BASE-bom.csv) | Bill of materials |
+          | [\`$BASE-positions.csv\`]($BASE-positions.csv) | Pick-and-place positions |
+          | [\`$BASE.step\`]($BASE.step) | 3D model of the assembled board |
           | [\`erc.rpt\`](erc.rpt) / [\`drc.rpt\`](drc.rpt) | ERC and DRC reports |
           EOF
 
@@ -135,7 +206,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/rev')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -144,12 +215,18 @@ jobs:
         with:
           name: ${{ env.NAME }}-outputs
           path: ${{ env.OUT }}
+      - id: rev
+        run: |
+          mv "$OUT/schematic.pdf" "$OUT/$NAME-$GITHUB_REF_NAME-schematic.pdf"
+          echo "label=${GITHUB_REF_NAME#rev}" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v3
         with:
+          name: Rev ${{ steps.rev.outputs.label }}
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
           generate_release_notes: true
           files: |
-            ${{ env.OUT }}/schematic.pdf
-            ${{ env.OUT }}/${{ env.NAME }}-gerbers.zip
-            ${{ env.OUT }}/${{ env.NAME }}-bom.csv
-            ${{ env.OUT }}/${{ env.NAME }}-positions.csv
-            ${{ env.OUT }}/${{ env.NAME }}.step
+            ${{ env.OUT }}/*-schematic.pdf
+            ${{ env.OUT }}/*-gerbers.zip
+            ${{ env.OUT }}/*-bom.csv
+            ${{ env.OUT }}/*-positions.csv
+            ${{ env.OUT }}/*.step

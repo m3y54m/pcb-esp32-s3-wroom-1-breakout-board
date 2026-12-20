@@ -674,7 +674,10 @@
       "esp32-s3-wroom-1-breakout"
     ]
   ],
-  "text_variables": {},
+  "text_variables": {
+    "BOARD_REV": "B",
+    "REVISION": "B.1"
+  },
   "tuning_profiles": {
     "meta": {
       "version": 0

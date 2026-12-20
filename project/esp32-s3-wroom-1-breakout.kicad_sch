@@ -7,7 +7,7 @@
 	(title_block
 		(title "ESP32-S3-WROOM-1 Breakout Board")
 		(date "2026-12-20")
-		(rev "B")
+		(rev "${REVISION}")
 		(company "Meysam Parvizi")
 		(comment 1 "https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board")
 	)

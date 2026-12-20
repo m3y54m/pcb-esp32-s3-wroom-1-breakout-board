@@ -10,7 +10,7 @@
 	(title_block
 		(title "ESP32-S3-WROOM-1 Breakout Board")
 		(date "2026-12-20")
-		(rev "B")
+		(rev "${BOARD_REV}")
 		(company "Meysam Parvizi")
 		(comment 1 "https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board")
 	)
@@ -6076,6 +6076,17 @@
 				(thickness 0.3)
 			)
 			(justify bottom)
+		)
+	)
+	(gr_text "REV ${BOARD_REV}"
+		(at 153.95 106.4 0)
+		(layer "F.SilkS")
+		(uuid "09dcd3f9-d7ba-4ac7-bc6d-bd1cb526e3b6")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.15)
+			)
 		)
 	)
 	(segment

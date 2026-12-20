@@ -37,9 +37,34 @@ Generated files are not stored on `master`. The [KiCad workflow](.github/workflo
 
 - **Latest `master` build:** published to the [`generated`](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/tree/generated) branch, which is overwritten on every push.
 - **Any build:** downloadable as a workflow artifact from the [Actions](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/actions/workflows/kicad.yml) page.
-- **Releases:** pushing a `v*` tag attaches the fabrication files to a [GitHub release](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/releases).
+- **Releases:** pushing a `rev*` tag (see [Revisions](#revisions)) attaches the fabrication files to a [GitHub release](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/releases).
 
 The outputs are the schematic (PDF and PNG), a 3D render, Gerber and drill files, a BOM, pick-and-place positions, a STEP model, and the ERC and DRC reports. Gerber, drill, and position files use the board's top-left corner as the origin.
+
+## Revisions
+
+Revisions follow the drawing-revision convention of [ASME Y14.35](https://www.asme.org/codes-standards/find-codes-standards/y14-35-revision-of-engineering-drawings-and-associated-documents), with the bare board and the assembly revised separately. A revision such as **B.1** has two parts:
+
+| Part | Meaning | Changes when | Shown on |
+|---|---|---|---|
+| Letter (`B`) | Bare PCB revision | Anything in the fabrication files changes: copper, drills, outline, solder mask, paste, or silkscreen. The assembly number restarts at 1. | PCB title block and the `REV` text on the top silkscreen |
+| Number (`.1`) | Assembly revision | Only the schematic or BOM changes: part values, part numbers, fitted or not-fitted parts. The bare PCB can be reused. | Schematic title block, release files |
+
+Letters run A, B, C, …, Y, AA, AB, …, skipping I, O, Q, S, X, and Z. Rev A was the original Altium Designer board with micro-USB; the KiCad redesign starts at Rev B.1.
+
+A schematic change that alters connections also changes the PCB, so it needs a new letter.
+
+The revision is stored once, as the `REVISION` and `BOARD_REV` text variables in the KiCad project (**File → Schematic Setup → Project → Text Variables**). The title blocks and silkscreen read these variables, so they never need to be edited by hand. To make a release:
+
+1. Set `REVISION` (for example `B.2` or `C.1`) and `BOARD_REV` (the letter) and commit.
+2. Tag the commit with the revision and push the tag. Use an `-rcN` suffix for a pre-release:
+
+   ```sh
+   git tag revB.2        # or revB.2-rc1
+   git push origin revB.2
+   ```
+
+On a tag, the workflow fails if the tag does not match the project revision, if the revision does not come after the previous release, or if the bare PCB changed since the previous release without a new letter. It compares the generated Gerber and drill files, so saving the PCB without real changes does not count. Builds that are not tagged are labeled `<revision>-dev`, for example `B.1-dev`.
 
 ## Schematic
 
