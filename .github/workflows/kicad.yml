@@ -23,7 +23,7 @@ jobs:
       image: kicad/kicad:10.0-full
       options: --user root
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install tools
         run: |
@@ -97,7 +97,7 @@ jobs:
           | [\`erc.rpt\`](erc.rpt) / [\`drc.rpt\`](drc.rpt) | ERC and DRC reports |
           EOF
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NAME }}-outputs
           path: ${{ env.OUT }}
@@ -109,7 +109,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ env.NAME }}-outputs
           path: ${{ env.OUT }}
@@ -131,11 +131,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ env.NAME }}-outputs
           path: ${{ env.OUT }}
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |
