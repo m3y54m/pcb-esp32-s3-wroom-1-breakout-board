@@ -61,9 +61,27 @@ To make a release, run the [Release workflow](https://github.com/m3y54m/pcb-esp3
 - **Release type:** `pre-release` creates the next `rev<revision>-rcN` tag (`revB.2-rc1`, `revB.2-rc2`, …); `release` creates `rev<revision>` (`revB.2`).
 - **New revision** (optional): for example `B.2` or `C.1`. The workflow updates both text variables and commits the change first. Leave it empty to release the revision already in the project.
 
-The Release workflow pushes the tag and runs the KiCad workflow on it, which builds the outputs and publishes the GitHub release. If the build fails, the tag is deleted again. Tags can also be created by hand: set the text variables, commit, then `git tag revB.2 && git push origin revB.2`.
+The Release workflow pushes the tag and runs the KiCad workflow on it, which builds the outputs and publishes the GitHub release. If the build fails, the tag is deleted again, but a revision change that the workflow already committed stays on the branch. Tags can also be created by hand: set the text variables, commit, then `git tag revB.2 && git push origin revB.2`.
 
-On a tag, the KiCad workflow fails if the tag does not match the project revision, if the revision does not come after the previous release, or if the bare PCB changed since the previous release without a new letter. It compares the generated Gerber and drill files, so saving the PCB without real changes does not count. Builds that are not tagged are labeled `<revision>-dev`, for example `B.1-dev`.
+### Pre-releases and releases
+
+A release is final: once `revB.2` exists, any further change needs a new revision (`B.3` or `C.1`). Pre-releases let you order and test boards before committing to a revision:
+
+1. Run a **pre-release** and order prototype boards from its files (`revB.2-rc1`).
+2. If testing finds a problem, fix it and run another pre-release (`revB.2-rc2`). The revision stays `B.2`, and the bare PCB may change between pre-releases of the same revision.
+3. When the hardware is verified, run a **release** (`revB.2`). GitHub shows it as the latest release; pre-releases are marked as such and never shown as latest.
+
+Pre-release boards and final boards carry the same `REV` letter on the silkscreen, so keep track of which tag each fabrication order was made from.
+
+### Revision checks
+
+On a tag, the KiCad workflow fails if:
+
+- the tag does not match the project revision;
+- the revision does not come after the previous release (a new letter must start at `.1`);
+- the bare PCB changed since the previous release or pre-release of an earlier revision, but the letter did not change.
+
+It compares the generated Gerber and drill files, so saving the PCB without real changes does not count. Builds that are not tagged are labeled `<revision>-dev`, for example `B.1-dev`.
 
 ## Schematic
 
