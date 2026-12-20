@@ -15,6 +15,30 @@ It brings the module's GPIOs, `EN`, and power rails out to two 1×20 2.54 mm pin
 - Breadboard-friendly: the two headers are 22.86 mm (0.9 in) apart on the standard 2.54 mm grid and mount on the bottom side. The board fits a standard breadboard across the center channel and leaves one free hole next to each pin on both sides.
 - 2-layer PCB, 25.51 mm × 50.91 mm.
 
+## 3D View
+
+![3D render](https://raw.githubusercontent.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/generated/3d-render.png)
+
+## Schematic
+
+![Schematic](https://raw.githubusercontent.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/generated/schematic.png)
+
+A PDF version is available on the [`generated`](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/blob/generated/schematic.pdf) branch.
+
+## Pictures
+
+> [!NOTE]
+> These photos show the first hardware revision, which was designed in Altium Designer. The current design differs from it: it uses a USB-C connector instead of micro-USB, has a reworked component layout around the connector, has no artwork on the bottom silkscreen, and has the pin headers mounted on the bottom side. The current design has not been built yet; see the [3D view](#3d-view) for its appearance.
+
+![Assembled board, first revision (photo 1)](docs/1.jpg)
+
+![Assembled board, first revision (photo 2)](docs/2.jpg)
+
+## Datasheets
+
+- [ESP32-S3-WROOM-1 / WROOM-1U datasheet](docs/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf)
+- [ESP32-S3 SoC datasheet](docs/esp32-s3_datasheet_en.pdf)
+
 ## Project
 
 The KiCad 10 project is in [`project/`](project):
@@ -82,30 +106,6 @@ On a tag, the KiCad workflow fails if:
 - the bare PCB changed since the previous release or pre-release of an earlier revision, but the letter did not change.
 
 It compares the generated Gerber and drill files, so saving the PCB without real changes does not count. Builds that are not tagged are labeled `<revision>-dev`, for example `B.1-dev`.
-
-## Schematic
-
-![Schematic](https://raw.githubusercontent.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/generated/schematic.png)
-
-A PDF version is available on the [`generated`](https://github.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/blob/generated/schematic.pdf) branch.
-
-## 3D View
-
-![3D render](https://raw.githubusercontent.com/m3y54m/pcb-esp32-s3-wroom-1-breakout-board/generated/3d-render.png)
-
-## Pictures
-
-> [!NOTE]
-> These photos show the first hardware revision, which was designed in Altium Designer. The current design differs from it: it uses a USB-C connector instead of micro-USB, has a reworked component layout around the connector, has no artwork on the bottom silkscreen, and has the pin headers mounted on the bottom side. The current design has not been built yet; see the [3D view](#3d-view) for its appearance.
-
-![Assembled board, first revision (photo 1)](docs/1.jpg)
-
-![Assembled board, first revision (photo 2)](docs/2.jpg)
-
-## Datasheets
-
-- [ESP32-S3-WROOM-1 / WROOM-1U datasheet](docs/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf)
-- [ESP32-S3 SoC datasheet](docs/esp32-s3_datasheet_en.pdf)
 
 ## License
 
